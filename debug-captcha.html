@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>验证码接口测试工具</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            max-width: 800px;
+            width: 100%;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 28px;
+        }
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+        .section {
+            background: #f8f9fa;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        .section h2 {
+            color: #495057;
+            font-size: 18px;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .status {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        .status.success {
+            background: #d4edda;
+            color: #155724;
+        }
+        .status.error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+        .status.pending {
+            background: #fff3cd;
+            color: #856404;
+        }
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            margin-right: 10px;
+        }
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+        button:active {
+            transform: translateY(0);
+        }
+        .captcha-display {
+            margin-top: 15px;
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+        .captcha-img {
+            border: 2px solid #dee2e6;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .captcha-img:hover {
+            border-color: #667eea;
+            box-shadow: 0 2px 8px rgba(102, 126, 234, 0.3);
+        }
+        .info-box {
+            background: white;
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 15px;
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+            line-height: 1.6;
+            color: #495057;
+            border-left: 4px solid #667eea;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        .info-box .key {
+            color: #667eea;
+            font-weight: 600;
+        }
+        .info-box .value {
+            color: #28a745;
+        }
+        .log-entry {
+            padding: 8px;
+            margin: 4px 0;
+            border-radius: 4px;
+            background: #f8f9fa;
+        }
+        .log-entry.error {
+            background: #fff5f5;
+            color: #c53030;
+        }
+        .log-entry.success {
+            background: #f0fff4;
+            color: #22543d;
+        }
+        input {
+            padding: 10px 15px;
+            border: 2px solid #dee2e6;
+            border-radius: 8px;
+            font-size: 14px;
+            width: 200px;
+            transition: border-color 0.3s;
+        }
+        input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        .test-form {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            flex-wrap: wrap;
+            margin-top: 15px;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1>验证码接口测试工具</h1>
+    <p class="subtitle">用于测试验证码相关API接口</p>
+
+    <!-- API连接状态 -->
+    <div class="section">
+        <h2>
+            API连接状态
+            <span id="apiStatus" class="status pending">检测中...</span>
+        </h2>
+        <button onclick="testConnection()">测试连接</button>
+        <div id="connectionInfo" class="info-box" style="display:none;"></div>
+    </div>
+
+    <!-- 验证码获取 -->
+    <div class="section">
+        <h2>
+            验证码获取
+            <span id="captchaStatus" class="status pending">未获取</span>
+        </h2>
+        <button onclick="getCaptcha()">获取验证码</button>
+        <button onclick="refreshCaptcha()">刷新验证码</button>
+
+        <div class="captcha-display">
+            <img id="captchaImg" style="display:none;" class="captcha-img" onclick="refreshCaptcha()" />
+            <div id="captchaPlaceholder" style="color:#999;">点击"获取验证码"按钮</div>
+        </div>
+
+        <div id="captchaInfo" class="info-box" style="display:none;"></div>
+    </div>
+
+    <!-- 登录测试 -->
+    <div class="section">
+        <h2>登录测试</h2>
+        <div class="test-form">
+            <input type="text" id="username" placeholder="用户名" value="testuser" />
+            <input type="password" id="password" placeholder="密码" value="123456" />
+            <input type="text" id="captchaCode" placeholder="验证码" maxlength="4" />
+            <button onclick="testLogin()">测试登录</button>
+        </div>
+        <div id="loginInfo" class="info-box" style="display:none;"></div>
+    </div>
+
+    <!-- 操作日志 -->
+    <div class="section">
+        <h2>操作日志</h2>
+        <button onclick="clearLogs()">清空日志</button>
+        <div id="logs" class="info-box"></div>
+    </div>
+</div>
+
+<script>
+    // API基础地址（可根据实际部署地址修改）
+    const API_BASE = 'http://localhost:8081/api';
+    // 验证码Token（用于登录验证）
+    let captchaToken = '';
+
+    /**
+     * 日志记录函数
+     * @param {string} message - 日志内容
+     * @param {string} type - 日志类型（info/success/error）
+     */
+    function log(message, type = 'info') {
+        const logs = document.getElementById('logs');
+        const time = new Date().toLocaleTimeString();
+        const entry = document.createElement('div');
+        entry.className = `log-entry ${type}`;
+        entry.textContent = `[${time}] ${message}`;
+        logs.insertBefore(entry, logs.firstChild);
+    }
+
+    /**
+     * 清空日志
+     */
+    function clearLogs() {
+        document.getElementById('logs').innerHTML = '';
+        log('日志已清空');
+    }
+
+    /**
+     * 测试API连接状态
+     */
+    async function testConnection() {
+        const statusEl = document.getElementById('apiStatus');
+        const infoEl = document.getElementById('connectionInfo');
+
+        statusEl.className = 'status pending';
+        statusEl.textContent = '测试中...';
+        log('开始测试API连接...');
+
+        try {
+            const response = await fetch(`${API_BASE}/captcha`);
+            const data = await response.json();
+
+            if (response.ok && data.code === 200) {
+                statusEl.className = 'status success';
+                statusEl.textContent = '连接成功';
+                infoEl.style.display = 'block';
+                infoEl.innerHTML = `
+                        <div><span class="key">状态:</span> <span class="value">连接成功</span></div>
+                        <div><span class="key">HTTP状态:</span> ${response.status}</div>
+                        <div><span class="key">响应码:</span> ${data.code}</div>
+                        <div><span class="key">信息:</span> ${data.message}</div>
+                    `;
+                log('API连接测试成功', 'success');
+            } else {
+                throw new Error(`API返回错误: ${data.message}`);
+            }
+        } catch (error) {
+            statusEl.className = 'status error';
+            statusEl.textContent = '连接失败';
+            infoEl.style.display = 'block';
+            infoEl.innerHTML = `
+                    <div class="error"><span class="key">错误:</span> ${error.message}</div>
+                    <div><span class="key">提示:</span> 请确认服务是否运行在 ${API_BASE}</div>
+                `;
+            log(`API连接测试失败: ${error.message}`, 'error');
+        }
+    }
+
+    /**
+     * 获取验证码
+     */
+    async function getCaptcha() {
+        const statusEl = document.getElementById('captchaStatus');
+        const infoEl = document.getElementById('captchaInfo');
+        const imgEl = document.getElementById('captchaImg');
+        const placeholderEl = document.getElementById('captchaPlaceholder');
+
+        statusEl.className = 'status pending';
+        statusEl.textContent = '获取中...';
+        log('开始获取验证码...');
+
+        try {
+            const response = await fetch(`${API_BASE}/captcha`);
+            const data = await response.json();
+
+            console.log('验证码API响应:', data);
+
+            if (data.code === 200 && data.data) {
+                captchaToken = data.data.captchaToken;
+                const captchaImage = data.data.captchaImage;
+
+                // 显示验证码图片
+                imgEl.src = captchaImage;
+                imgEl.style.display = 'block';
+                placeholderEl.style.display = 'none';
+
+                statusEl.className = 'status success';
+                statusEl.textContent = '获取成功';
+
+                infoEl.style.display = 'block';
+                infoEl.innerHTML = `
+                        <div><span class="key">Token:</span> ${captchaToken}</div>
+                        <div><span class="key">图片格式:</span> ${captchaImage.substring(0, 30)}...</div>
+                        <div><span class="key">图片长度:</span> ${captchaImage.length} 字符</div>
+                        <div><span class="key">提示:</span> 点击图片可刷新验证码</div>
+                    `;
+
+                log('验证码获取成功', 'success');
+            } else {
+                throw new Error(data.message || '获取验证码失败');
+            }
+        } catch (error) {
+            statusEl.className = 'status error';
+            statusEl.textContent = '获取失败';
+            infoEl.style.display = 'block';
+            infoEl.innerHTML = `<div class="error">错误: ${error.message}</div>`;
+            log(`验证码获取失败: ${error.message}`, 'error');
+        }
+    }
+
+    /**
+     * 刷新验证码（清空输入框+重新获取）
+     */
+    function refreshCaptcha() {
+        document.getElementById('captchaCode').value = '';
+        getCaptcha();
+    }
+
+    /**
+     * 测试登录接口
+     */
+    async function testLogin() {
+        const infoEl = document.getElementById('loginInfo');
+        const username = document.getElementById('username').value;
+        const password = document.getElementById('password').value;
+        const captchaCode = document.getElementById('captchaCode').value;
+
+        // 前置校验
+        if (!captchaToken) {
+            alert('请先获取验证码');
+            return;
+        }
+
+        if (!captchaCode) {
+            alert('请输入验证码');
+            return;
+        }
+
+        log('开始测试登录...');
+        infoEl.style.display = 'block';
+        infoEl.innerHTML = '<div>登录中...</div>';
+
+        try {
+            const response = await fetch(`${API_BASE}/login`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    account: username,
+                    password: password,
+                    captchaToken: captchaToken,
+                    captchaCode: captchaCode
+                })
+            });
+
+            const data = await response.json();
+            console.log('登录响应:', data);
+
+            if (data.code === 200 && data.data) {
+                infoEl.innerHTML = `
+                        <div class="success"><span class="key">登录成功</span></div>
+                        <div><span class="key">Token:</span> ${data.data.token.substring(0, 50)}...</div>
+                    `;
+                log('登录测试成功', 'success');
+            } else {
+                infoEl.innerHTML = `
+                        <div class="error"><span class="key">登录失败</span></div>
+                        <div><span class="key">错误码:</span> ${data.code}</div>
+                        <div><span class="key">错误信息:</span> ${data.message}</div>
+                    `;
+                log(`登录失败: ${data.message}`, 'error');
+
+                // 验证码错误时自动刷新
+                if (data.code === 5) {
+                    setTimeout(refreshCaptcha, 1000);
+                }
+            }
+        } catch (error) {
+            infoEl.innerHTML = `<div class="error">错误: ${error.message}</div>`;
+            log(`登录请求失败: ${error.message}`, 'error');
+        }
+    }
+
+    // 页面加载时自动测试连接
+    window.onload = () => {
+        log('测试工具已加载完成');
+        testConnection();
+    };
+</script>
+</body>
+</html>

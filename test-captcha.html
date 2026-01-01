@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>验证码测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 600px;
+            margin: 50px auto;
+            padding: 20px;
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+        }
+        .captcha-display {
+            margin: 20px 0;
+        }
+        .captcha-image {
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        button {
+            padding: 10px 20px;
+            margin: 5px;
+            cursor: pointer;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 4px;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        .info {
+            background-color: #f0f0f0;
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 12px;
+        }
+        .error {
+            color: red;
+        }
+        .success {
+            color: green;
+        }
+    </style>
+</head>
+<body>
+    <h1>验证码功能测试</h1>
+    
+    <div class="test-section">
+        <h2>1. 获取验证码</h2>
+        <button onclick="getCaptcha()">获取验证码</button>
+        <button onclick="refreshCaptcha()">刷新验证码</button>
+        
+        <div class="captcha-display">
+            <div id="captchaInfo" class="info">等待获取验证码...</div>
+            <img id="captchaImage" class="captcha-image" onclick="refreshCaptcha()" style="display:none;" />
+        </div>
+    </div>
+    
+    <div class="test-section">
+        <h2>2. 测试登录</h2>
+        <div>
+            <label>用户名: <input type="text" id="username" value="testuser" /></label>
+        </div>
+        <div style="margin-top: 10px;">
+            <label>密码: <input type="password" id="password" value="password123" /></label>
+        </div>
+        <div style="margin-top: 10px;">
+            <label>验证码: <input type="text" id="captchaCode" maxlength="4" /></label>
+        </div>
+        <button onclick="testLogin()" style="margin-top: 10px;">测试登录</button>
+        
+        <div id="loginResult" class="info" style="margin-top: 10px;">等待测试...</div>
+    </div>
+
+    <script>
+        const API_BASE_URL = 'http://localhost:8081/api';
+        let captchaToken = '';
+
+        async function getCaptcha() {
+            try {
+                const response = await fetch(`${API_BASE_URL}/captcha`);
+                const result = await response.json();
+                
+                console.log('验证码响应:', result);
+                
+                if (result.code === 200 && result.data) {
+                    captchaToken = result.data.captchaToken;
+                    const captchaImage = result.data.captchaImage;
+                    
+                    document.getElementById('captchaInfo').innerHTML = `
+                        <span class="success">? 验证码获取成功</span><br>
+                        Token: ${captchaToken}<br>
+                        图片前缀: ${captchaImage.substring(0, 50)}...
+                    `;
+                    
+                    const imgElement = document.getElementById('captchaImage');
+                    imgElement.src = captchaImage;
+                    imgElement.style.display = 'block';
+                } else {
+                    throw new Error(result.message || '获取验证码失败');
+                }
+            } catch (error) {
+                console.error('获取验证码失败:', error);
+                document.getElementById('captchaInfo').innerHTML = `
+                    <span class="error">? 获取验证码失败: ${error.message}</span>
+                `;
+            }
+        }
+
+        function refreshCaptcha() {
+            document.getElementById('captchaCode').value = '';
+            getCaptcha();
+        }
+
+        async function testLogin() {
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            const captchaCode = document.getElementById('captchaCode').value;
+            
+            if (!captchaToken) {
+                alert('请先获取验证码');
+                return;
+            }
+            
+            if (!captchaCode) {
+                alert('请输入验证码');
+                return;
+            }
+            
+            try {
+                const response = await fetch(`${API_BASE_URL}/login`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        account: username,
+                        password: password,
+                        captchaToken: captchaToken,
+                        captchaCode: captchaCode
+                    })
+                });
+                
+                const result = await response.json();
+                console.log('登录响应:', result);
+                
+                if (result.code === 200 && result.data) {
+                    document.getElementById('loginResult').innerHTML = `
+                        <span class="success">? 登录成功</span><br>
+                        Token: ${result.data.token}
+                    `;
+                } else {
+                    document.getElementById('loginResult').innerHTML = `
+                        <span class="error">? 登录失败</span><br>
+                        错误码: ${result.code}<br>
+                        错误信息: ${result.message}
+                    `;
+                    
+                    // 如果是验证码错误，自动刷新
+                    if (result.code === 5) {
+                        setTimeout(refreshCaptcha, 1000);
+                    }
+                }
+            } catch (error) {
+                console.error('登录失败:', error);
+                document.getElementById('loginResult').innerHTML = `
+                    <span class="error">? 登录失败: ${error.message}</span>
+                `;
+            }
+        }
+
+        // 页面加载时自动获取验证码
+        window.onload = getCaptcha;
+    </script>
+</body>
+</html>
